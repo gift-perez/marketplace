@@ -6,23 +6,66 @@ import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { EMAIL_PATTERN, MAX_EMAIL, MAX_MESSAGE } from "@/lib/listings";
 
-export function MessageForm({ listingId }: { listingId: string }) {
+/** An email to the seller with the subject and message filled in, ready to send. */
+function draftLink(sellerEmail: string, title: string, message: string) {
+  // Encoded so that an odd address can't add other recipients.
+  const to = encodeURIComponent(sellerEmail).replace("%40", "@");
+  const subject = encodeURIComponent(`Your listing "${title}"`);
+  const body = encodeURIComponent(
+    `${message}\n\n${window.location.origin}${window.location.pathname}`,
+  );
+  // Phones have a mail app to open. Computers often don't, so those get Gmail.
+  return isPhone()
+    ? `mailto:${to}?subject=${subject}&body=${body}`
+    : `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${subject}&body=${body}`;
+}
+
+function isPhone() {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
+export function MessageForm({
+  listingId,
+  title,
+  sellerEmail,
+}: {
+  listingId: string;
+  title: string;
+  sellerEmail: string;
+}) {
   const [result, setResult] = useState<SendResult | null>(null);
+  const [draft, setDraft] = useState("");
   const [pending, startTransition] = useTransition();
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    const message = String(data.get("message"));
     setResult(null);
+    // Browsers only allow a new tab during the click, so open it before saving.
+    const tab = isPhone() ? null : window.open("", "_blank");
+    if (tab) {
+      tab.opener = null;
+      tab.document.title = "Opening Gmail…";
+      tab.document.body.textContent = "Saving your message, then opening Gmail…";
+    }
     startTransition(async () => {
       let next: SendResult;
       try {
-        next = await sendMessage(listingId, String(data.get("email")), String(data.get("message")));
+        next = await sendMessage(listingId, String(data.get("email")), message);
       } catch {
         next = { ok: false, error: "Your message wasn't sent. Check your connection and try again." };
       }
-      if (next.ok) form.reset();
+      if (next.ok) {
+        const link = draftLink(sellerEmail, title, message.trim());
+        setDraft(link);
+        form.reset();
+        if (tab) tab.location.replace(link);
+        else if (isPhone()) window.location.href = link;
+      } else {
+        tab?.close();
+      }
       startTransition(() => setResult(next));
     });
   }
@@ -53,8 +96,12 @@ export function MessageForm({ listingId }: { listingId: string }) {
           (result.ok ? (
             <p className="notice">
               {result.emailed
-                ? "Message sent. The seller has it by email and can reply to you directly."
-                : "Message sent. It's saved for the seller."}
+                ? "Message saved and emailed to the seller."
+                : "Message saved."}{" "}
+              <a href={draft} target="_blank" rel="noreferrer" className="underline">
+                Open the email draft
+              </a>{" "}
+              to send it from your own address.
             </p>
           ) : (
             <p className="notice-error">{result.error}</p>

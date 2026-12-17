@@ -10,6 +10,7 @@ Built with Next.js, React, Tailwind CSS, shadcn/ui and Supabase.
 - Browse every listing, filter by category, and search titles and descriptions
 - A page for each listing, with its photo, details and a form to message the seller
 - Messages are saved in Supabase and, if email is set up, sent to the seller
+- Sending a message also opens a draft to the seller with the message filled in, in Gmail on a computer or the mail app on a phone, so buyers can write from their own address
 - "Your listings" shows what you published from the same browser
 
 ## Run it locally

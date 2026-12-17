@@ -58,7 +58,12 @@ async function Item({ params }: Pick<Props, "params">) {
       description={listing.description}
       sellerEmail={listing.seller_email}
     >
-      <MessageForm key={listing.id} listingId={listing.id} />
+      <MessageForm
+        key={listing.id}
+        listingId={listing.id}
+        title={listing.title}
+        sellerEmail={listing.seller_email}
+      />
     </ListingView>
   );
 }
